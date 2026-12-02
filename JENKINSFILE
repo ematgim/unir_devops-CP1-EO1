@@ -1,59 +1,51 @@
 pipeline {
     agent any
 
-     stages {
-        stage('Get Code') {
+    stages {
+        stage('Get Code'){
             steps {
-                // Obtener código del repo
-                git 'https://github.com/anieto-unir/helloworld.git'
+                sh 'echo Descargando codigo'
+                git 'https://github.com/ematgim/unir_devops-CP1-EO1'
+                sh 'ls -la'
+                sh 'echo $WORKSPACE'
             }
         }
-
-    stage('Build') {
-        steps {
-            echo 'Eyyyy, esto es Python. No hay que compilar nada!!!'
-	    echo WORKSPACE
-	    bat 'dir'
+        stage('Build'){
+            steps{
+                sh 'echo Python no tiene build'
+            }
+            
         }
-    }
-
-    stage('Tests')
-    {
-        parallel {
-
-            stage('Unit') {
-                steps {
-                    catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-                        bat '''
-                                set PYTHONPATH=%WORKSPACE%
-                                pytest --junitxml=result-unit.xml test\\unit
+        stage('Test'){
+            parallel{
+                stage('Unit Test'){
+                    steps{
+                        sh '''
+                                export PYTHONPATH=${WORKSPACE}
+                                pytest --junitxml=result-unit.xml test/unit
+                        '''
+                    }
+                }
+                stage('Service Test'){
+                    steps{
+                        sh '''
+                                export FLASK_APP=app/api.py
+                                export FLASK_ENV=development
+                                export PYTHONPATH=${WORKSPACE}
+        
+                                nohup flask run &
+                                nohup java -jar /opt/wiremock/wiremock-standalone.jar --port 9090 --root-dir test/wiremock &
+                                sleep 5
+                                pytest --junitxml=result-rest.xml test/rest
                         '''
                     }
                 }
             }
-            
-            stage('Rest') {
-                steps {
-                    bat '''
-                        set FLASK_APP=app\\api.py
-                        set FLASK_ENV=development
-                        start flask run
-                        start java -jar C:\\Unir\\Ejercicios\\wiremock\\wiremock-jre8-standalone-2.28.0.jar --port 9090 --root-dir test\\wiremock
-
-						ping 127.0.0.1 -n 5
-
-                        set PYTHONPATH=%WORKSPACE%
-                        pytest --junitxml=result-rest.xml test\\rest
-                    '''
-                }    
-            }    
         }
+     stage('Results'){
+         steps{
+             junit 'result-*.xml'
+         }
+     }   
     }
-    
-    stage ('Results') {
-        steps {
-            junit 'result*.xml'
-        }
-    }
-  }
 }
